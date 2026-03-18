@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=67.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wyy-music-bot"
+version = "0.1.0"
+description = "QQ bot plugin: search NetEase Cloud Music by keyword and send music cards"
+requires-python = ">=3.10"
+dependencies = [
+    "nonebot2[fastapi,websockets]>=2.2.0",
+    "nonebot-adapter-onebot>=2.4.0",
+    "httpx>=0.24",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "respx>=0.21",
+    "pytest-cov>=5.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["plugins*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
