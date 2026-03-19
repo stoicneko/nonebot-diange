@@ -1,6 +1,9 @@
 NETEASE_SEARCH_URL = "https://music.163.com/api/search/get"
 NETEASE_SONG_URL = "https://music.163.com/song?id={song_id}"
 NETEASE_AUDIO_URL = "https://music.163.com/song/media/outer/url?id={song_id}.mp3"
+QQ_SEARCH_URL = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp"
+QQ_SONG_URL = "https://y.qq.com/n/ryqq/songDetail/{songmid}"
+QQ_AUDIO_URL = "https://ws.stream.qqmusic.qq.com/C100{songmid}.m4a"
 SEARCH_LIMIT = 20
 MATCH_THRESHOLD = 0.4
 COOLDOWN_SECONDS = 5

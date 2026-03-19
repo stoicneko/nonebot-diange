@@ -7,3 +7,9 @@ dist/
 .pytest_cache/
 htmlcov/
 .coverage
+napcat/
+ntqq/
+.claude/
+260318-handoff.md
+CLAUDE.md
+docs/superpowers/

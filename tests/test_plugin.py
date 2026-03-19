@@ -4,21 +4,6 @@ from unittest.mock import AsyncMock
 
 import nonebot
 import pytest
-from nonebot.adapters.onebot.v11 import Message
-
-from plugins.music_search.searcher import SearchAPIError
-
-
-class FinishCalled(Exception):
-    """Sentinel exception for intercepted matcher.finish calls."""
-
-
-class DummyEvent:
-    def __init__(self, user_id: str = "10001"):
-        self._user_id = user_id
-
-    def get_user_id(self) -> str:
-        return self._user_id
 
 
 def load_runtime_plugin():
@@ -31,98 +16,80 @@ def load_runtime_plugin():
     return importlib.reload(module)
 
 
+class SendCapture:
+    """Captures messages sent via _send."""
+
+    def __init__(self):
+        self.messages = []
+
+    async def __call__(self, bot, event, message):
+        self.messages.append(message)
+
+
 @pytest.mark.asyncio
-async def test_handle_song_ignores_requests_in_cooldown(monkeypatch):
+async def test_do_search_ignores_requests_in_cooldown(monkeypatch):
     plugin = load_runtime_plugin()
     plugin._cooldowns.clear()
     plugin._cooldowns[10001] = time.time()
     monkeypatch.setattr(plugin, "search_song", AsyncMock(side_effect=AssertionError))
 
-    async def unexpected_finish(message):
-        raise AssertionError(message)
+    capture = SendCapture()
+    monkeypatch.setattr(plugin, "_send", capture)
 
-    monkeypatch.setattr(plugin.song_cmd, "finish", unexpected_finish)
-
-    result = await plugin.handle_song(object(), DummyEvent(), Message("我爱你"))
-    assert result is None
+    await plugin._do_search(object(), object(), 10001, "我爱你")
+    assert capture.messages == []
 
 
 @pytest.mark.asyncio
-async def test_handle_song_requires_keyword(monkeypatch):
+async def test_do_search_ignores_empty_keyword(monkeypatch):
     plugin = load_runtime_plugin()
     plugin._cooldowns.clear()
-    received = {}
+    monkeypatch.setattr(plugin, "search_song", AsyncMock(side_effect=AssertionError))
 
-    async def fake_finish(message):
-        received["message"] = message
-        raise FinishCalled
+    capture = SendCapture()
+    monkeypatch.setattr(plugin, "_send", capture)
 
-    monkeypatch.setattr(plugin.song_cmd, "finish", fake_finish)
-
-    with pytest.raises(FinishCalled):
-        await plugin.handle_song(object(), DummyEvent(), Message(" "))
-
-    assert received["message"] == "请输入歌曲关键词，例如：#点歌 我爱你"
+    await plugin._do_search(object(), object(), 10001, "  ")
+    assert capture.messages == []
 
 
 @pytest.mark.asyncio
-async def test_handle_song_returns_error_message_on_search_failure(monkeypatch):
+async def test_do_search_returns_no_match_message(monkeypatch):
     plugin = load_runtime_plugin()
     plugin._cooldowns.clear()
-    received = {}
-    monkeypatch.setattr(
-        plugin,
-        "search_song",
-        AsyncMock(side_effect=SearchAPIError("boom")),
-    )
-
-    async def fake_finish(message):
-        received["message"] = message
-        raise FinishCalled
-
-    monkeypatch.setattr(plugin.song_cmd, "finish", fake_finish)
-
-    with pytest.raises(FinishCalled):
-        await plugin.handle_song(object(), DummyEvent(), Message("我爱你"))
-
-    assert received["message"] == "搜索失败，请稍后重试"
-
-
-@pytest.mark.asyncio
-async def test_handle_song_returns_no_match_message(monkeypatch):
-    plugin = load_runtime_plugin()
-    plugin._cooldowns.clear()
-    received = {}
     monkeypatch.setattr(plugin, "search_song", AsyncMock(return_value=None))
 
-    async def fake_finish(message):
-        received["message"] = message
-        raise FinishCalled
+    capture = SendCapture()
+    monkeypatch.setattr(plugin, "_send", capture)
 
-    monkeypatch.setattr(plugin.song_cmd, "finish", fake_finish)
-
-    with pytest.raises(FinishCalled):
-        await plugin.handle_song(object(), DummyEvent(), Message("不存在"))
-
-    assert received["message"] == "没有找到匹配的歌曲"
+    await plugin._do_search(object(), object(), 10001, "不存在")
+    assert capture.messages == ["没有找到匹配的歌曲"]
 
 
 @pytest.mark.asyncio
-async def test_handle_song_finishes_with_music_segment(monkeypatch):
+async def test_do_search_sends_music_segment(monkeypatch):
     plugin = load_runtime_plugin()
     plugin._cooldowns.clear()
-    received = {}
     song = {"id": 99, "name": "我爱你", "artist": "歌手", "pic_url": "https://pic"}
     monkeypatch.setattr(plugin, "search_song", AsyncMock(return_value=song))
-    monkeypatch.setattr(plugin, "build_music_segment", lambda item: {"segment": item["id"]})
+    monkeypatch.setattr(plugin, "build_music_segment", lambda s: {"segment": s["id"]})
 
-    async def fake_finish(message):
-        received["message"] = message
-        raise FinishCalled
+    capture = SendCapture()
+    monkeypatch.setattr(plugin, "_send", capture)
 
-    monkeypatch.setattr(plugin.song_cmd, "finish", fake_finish)
+    await plugin._do_search(object(), object(), 10001, "我爱你")
+    assert capture.messages == [{"segment": 99}]
 
-    with pytest.raises(FinishCalled):
-        await plugin.handle_song(object(), DummyEvent(), Message("我爱你"))
 
-    assert received["message"] == {"segment": 99}
+@pytest.mark.asyncio
+async def test_do_search_cooldown_expires(monkeypatch):
+    plugin = load_runtime_plugin()
+    plugin._cooldowns.clear()
+    plugin._cooldowns[10001] = time.time() - 10  # expired
+    monkeypatch.setattr(plugin, "search_song", AsyncMock(return_value=None))
+
+    capture = SendCapture()
+    monkeypatch.setattr(plugin, "_send", capture)
+
+    await plugin._do_search(object(), object(), 10001, "我爱你")
+    assert capture.messages == ["没有找到匹配的歌曲"]

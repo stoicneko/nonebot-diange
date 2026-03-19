@@ -2,7 +2,7 @@ from plugins.music_search.card import build_music_segment
 
 
 class TestBuildMusicSegment:
-    def test_builds_correct_segment(self):
+    def test_builds_netease_segment(self):
         song = {
             "id": 99,
             "name": "我爱你",
@@ -22,3 +22,25 @@ class TestBuildMusicSegment:
         song = {"id": 1, "name": "Test", "artist": "X", "pic_url": ""}
         seg = build_music_segment(song)
         assert seg.data["image"] == ""
+
+    def test_builds_qq_segment(self):
+        song = {
+            "id": 200,
+            "name": "测试歌曲",
+            "artist": "QQ歌手",
+            "songmid": "abc123",
+            "pic_url": "",
+            "source": "qq",
+        }
+        seg = build_music_segment(song)
+        assert seg.type == "music"
+        assert seg.data["type"] == "custom"
+        assert seg.data["title"] == "测试歌曲"
+        assert seg.data["content"] == "QQ歌手"
+        assert seg.data["url"] == "https://y.qq.com/n/ryqq/songDetail/abc123"
+        assert seg.data["audio"] == "https://ws.stream.qqmusic.qq.com/C100abc123.m4a"
+
+    def test_defaults_to_netease_source(self):
+        song = {"id": 1, "name": "Test", "artist": "X", "pic_url": ""}
+        seg = build_music_segment(song)
+        assert seg.data["url"] == "https://music.163.com/song?id=1"
